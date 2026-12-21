@@ -3,8 +3,8 @@
   "short_name": "My Training",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f4f6f3",
-  "theme_color": "#172b25",
+  "background_color": "#08090b",
+  "theme_color": "#08090b",
   "lang": "sv",
   "icons": [
     {
