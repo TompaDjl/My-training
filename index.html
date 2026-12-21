@@ -17,7 +17,7 @@ input,select{background:#0d0e10;color:white;border:1px solid #3a3c42;border-radi
 .search{font-size:16px}.libraryitem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 0;border-top:1px solid var(--line)}.libraryitem:first-child{border-top:0}.libtitle{background:none;border:0;color:var(--blue);font-size:16px;font-weight:700;text-align:left;padding:0}.tagline{font-size:12px;color:var(--muted);margin-top:4px}
 .overlay{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:flex-end;justify-content:center}.sheet{background:#17191d;border:1px solid #34363c;border-radius:22px 22px 0 0;width:100%;max-width:760px;max-height:88vh;overflow:auto;padding:18px 17px calc(22px + env(safe-area-inset-bottom))}.sheet h2{margin:4px 0 8px}.step{margin:8px 0;padding-left:22px;color:#e3e5e9;line-height:1.45}.hint{background:#202a24;border:1px solid #2e4a39;color:#c9ebd6;border-radius:12px;padding:12px;font-size:13px;line-height:1.45}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}.empty{text-align:center;color:var(--muted);padding:24px 8px}
 </style></head><body>
-<header><div class="headrow"><div class="brand">MY TRAINING</div><div class="headrow"><button class="headerbtn" onclick="showTimer()">⏱ Timer</button><button class="headerbtn" onclick="exportData()">⇩ Backup</button></div></div></header>
+<header><div class="headrow"><div class="brand">MY TRAINING</div><div class="headrow"><button class="headerbtn" onclick="showTimer()">⏱ Timer</button><button class="headerbtn" onclick="exportData()">⇩ Backup</button><button class="headerbtn" onclick="document.getElementById('backupfile').click()">⇧ Import</button><input id="backupfile" type="file" accept=".json,application/json" style="display:none" onchange="importDataFile(this)"></div></div></header>
 <main id="app"></main>
 <nav class="nav"><button data-tab="home" class="active"><span>⌂</span>Hem</button><button data-tab="workout"><span>🏋</span>Träning</button><button data-tab="library"><span>▤</span>Övningar</button><button data-tab="stats"><span>▥</span>Statistik</button><button data-tab="food"><span>🥗</span>Kost</button></nav>
 <div id="modal"></div>
@@ -87,6 +87,25 @@ function addMeasure(){let o={date:today()};[["weight","mw"],["waist","mwaist"],[
 function food(){let total=data.food.filter(x=>x.date===today()).reduce((a,x)=>({k:a.k+(+x.kcal||0),p:a.p+(+x.p||0)}),{k:0,p:0});return `<h1>Kost</h1><div class="metrics"><div class="metric"><small>Kalorier</small><b>${fmt(total.k)} kcal</b></div><div class="metric"><small>Protein</small><b>${fmt(total.p)} g</b></div><div class="metric"><small>Mål</small><b>${data.profile.protein} g</b></div></div><div class="card" style="margin-top:12px"><label>Måltid</label><input id="meal" placeholder="Ex. lunch"><div class="grid2"><div><label>kcal</label><input id="kcal" type="number"></div><div><label>Protein (g)</label><input id="prot" type="number"></div><div><label>Kolhydrater (g)</label><input id="carb" type="number"></div><div><label>Fett (g)</label><input id="fat" type="number"></div></div><button class="btn" style="margin-top:12px" onclick="addMeal()">Spara måltid</button></div>${data.food.filter(x=>x.date===today()).map(x=>`<div class="card"><b>${esc(x.name)}</b><p class="muted small">${x.kcal} kcal · ${x.p} g protein</p></div>`).join("")}`}
 function addMeal(){let name=$("#meal").value.trim();if(!name)return;data.food.push({date:today(),name,kcal:+$("#kcal").value||0,p:+$("#prot").value||0,c:+$("#carb").value||0,f:+$("#fat").value||0});save();render()}
 function exportData(){let a=document.createElement("a"),b=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});a.href=URL.createObjectURL(b);a.download="my-training-backup.json";a.click();URL.revokeObjectURL(a.href)}
+function importDataFile(input){
+ const file=input.files&&input.files[0]; if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const incoming=JSON.parse(reader.result);
+   if(!incoming||typeof incoming!=="object"||!Array.isArray(incoming.workouts)||!Array.isArray(incoming.measurements))
+    throw new Error("Filen verkar inte vara en My Training-säkerhetskopia.");
+   const ok=confirm("Importera säkerhetskopian? Nuvarande data ersätts. En säkerhetskopia av nuvarande data laddas ner först.");
+   if(!ok){input.value="";return;}
+   exportData();
+   data={profile:{...defaultData.profile,...(incoming.profile||{})},workouts:incoming.workouts||[],food:incoming.food||[],measurements:incoming.measurements||[],templates:{...defaultData.templates,...(incoming.templates||{})},restSeconds:incoming.restSeconds||90,activeWorkout:incoming.activeWorkout||null,timer:null};
+   save();alert("Säkerhetskopian har importerats. Dina tidigare träningspass och mätningar ska nu visas.");tab="home";render();
+  }catch(err){alert("Kunde inte importera filen: "+err.message);}
+  input.value="";
+ };
+ reader.onerror=()=>{alert("Kunde inte läsa filen.");input.value="";};
+ reader.readAsText(file);
+}
 function render(){let views={home,workout,library,stats,food};$("#app").innerHTML=views[tab]();if(data.timer)startTick()}
 render();
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
