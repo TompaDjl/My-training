@@ -1,11 +1,10 @@
 {
   "name": "My Training",
-  "short_name": "My Training",
+  "short_name": "Training",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#08090b",
-  "theme_color": "#08090b",
-  "lang": "sv",
+  "background_color": "#070d18",
+  "theme_color": "#0b1423",
   "icons": [
     {
       "src": "icon-192.png",
