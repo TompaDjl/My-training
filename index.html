@@ -50,7 +50,7 @@ function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(data))}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmt(n){return Number(n||0).toLocaleString("sv-SE",{maximumFractionDigits:1})}
 function dateLabel(d){return new Date(d+"T12:00:00").toLocaleDateString(data.language==='pl'?'pl-PL':'sv-SE',{day:"numeric",month:"short"})}
-const lib=[
+const libRaw=[
 ["Chest Press (Machine)","Bröst","Maskin","Ställ in sitsen så handtagen hamnar ungefär i brösthöjd.","Pressa handtagen framåt utan att låsa armbågarna. Återgå långsamt tills du känner en kontrollerad stretch."],
 ["Incline Bench Press (Barbell)","Övre bröst, triceps","Skivstång","Ställ bänken på cirka 20–30 grader och placera fötterna stadigt.","Sänk stången kontrollerat mot övre delen av bröstet. Pressa uppåt med handlederna raka och skulderbladen stabila."],
 ["Seated Lateral Raise (Dumbbell)","Axlar","Hantlar","Sitt upprätt med lätt böjda armbågar och hantlarna vid sidorna.","Lyft armarna ut åt sidorna till ungefär axelhöjd. Sänk långsamt och undvik att svinga kroppen."],
@@ -198,6 +198,8 @@ const lib=[
 ["Calf Stretch","Vader, rörlighet","Kroppsvikt","Stå mot en vägg med ena benet bakåt och hälen i golvet.","Luta kroppen framåt tills det sträcker i vaden. Byt sida."],
 ["Thoracic Rotation","Bröstrygg, rörlighet","Kroppsvikt","Stå på alla fyra och placera ena handen bakom huvudet.","Rotera armbågen uppåt och sedan nedåt utan att flytta höften."]
 ];
+// Filter any empty slots in the bundled exercise catalogue before rendering.
+const lib=libRaw.filter(x=>Array.isArray(x)&&x.length>=5);
 function findEx(name){return lib.find(x=>x[0].toLowerCase()===name.toLowerCase())||(data.customExercises||[]).filter(x=>x.name.toLowerCase()===name.toLowerCase()).map(x=>[x.name,x.muscle,x.equipment,x.start,x.instruction,x.type])[0]||[name,"Egen övning","", "Anpassa startpositionen så att du står eller ligger stabilt.","Utför rörelsen lugnt och kontrollerat med ett rörelseomfång som känns bra. Avbryt om du får smärta.","reps"]}
 function go(t){tab=t;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));render()}
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>go(b.dataset.tab));
@@ -274,9 +276,9 @@ function library(){
  <details class="card custom-ex"><summary><b>＋ Skapa egen övning</b></summary><div class="customform"><label>Namn</label><input id="customName" placeholder="Ex. Ryggresning på bänk"><label>Muskelgrupp</label><select id="customMuscle"><option>Bröst</option><option>Rygg</option><option>Axlar</option><option>Biceps</option><option>Triceps</option><option>Ben & säte</option><option>Mage & bål</option><option>Rörlighet & rehab</option></select><label>Var kan övningen göras?</label><select id="customMode"><option value="gym">Gym</option><option value="home">Hemma</option><option value="both">Både gym och hemma</option></select><label>Redskap</label><input id="customEquipment" placeholder="Ex. Maskin, hantel, kroppsvikt"><label>Registreringstyp</label><select id="customType"><option value="reps">Reps</option><option value="time">Tid (sekunder)</option></select><button class="btn" onclick="addCustomExercise()">Spara egen övning</button></div></details>`;
 }
 function libraryResults(q){
- let all=[...lib,...(data.customExercises||[]).map(x=>[x.name,x.muscle,x.equipment,x.start,x.instruction,x.type,x.mode])];
+ let all=[...lib.filter(x=>Array.isArray(x)&&x.length>=5),...(data.customExercises||[]).filter(x=>x&&x.name).map(x=>[x.name,x.muscle||'Rörlighet & rehab',x.equipment||'Valfritt',x.start||'',x.instruction||'',x.type||'reps',x.mode||'both'])];
  let query=String(q||'').trim().toLowerCase();
- let filtered=all.filter(x=>{let mode=x[6]||exerciseMode(x);let text=x.slice(0,5).join(' ').toLowerCase();return (mode==='both'||mode===libraryMode)&&(!query||text.includes(query));});
+ let filtered=all.filter(x=>Array.isArray(x)&&x[0]&&(()=>{let mode=x[6]||exerciseMode(x);let text=x.slice(0,5).join(' ').toLowerCase();return (mode==='both'||mode===libraryMode)&&(!query||text.includes(query));})());
  let groups=["Bröst","Rygg","Axlar","Biceps","Triceps","Ben & säte","Mage & bål","Rörlighet & rehab"];
  return groups.map(g=>{let items=filtered.filter(x=>muscleCategory(x)===g);if(!items.length)return '';let isOpen=!!query||window.openMuscle===g;
  return `<section class="muscle-group ${isOpen?'expanded':''}"><button type="button" class="muscle-toggle" aria-expanded="${isOpen}" onclick="toggleMuscle('${g}')"><span>${g}</span><small>${items.length} övningar</small><b>${isOpen?'−':'＋'}</b></button>${isOpen?`<div class="muscle-items">${items.map(x=>`<div class="libraryitem"><div style="min-width:0"><button class="libtitle" onclick="showExercise('${esc(x[0]).replace(/'/g,"&#39;")}')">${esc(x[0])}</button><div class="tagline">${esc(x[2])} · ${x[5]==='time'?'Tid':'Reps'}</div></div><button class="btn dark" onclick="addFromLibrary('${esc(x[0]).replace(/'/g,"&#39;")}')">＋</button></div>`).join('')}</div>`:''}</section>`}).join('')||'<div class="empty">Inga övningar hittades. Byt träningsmiljö eller sökord.</div>';
